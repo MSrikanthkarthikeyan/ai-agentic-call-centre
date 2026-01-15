@@ -1,0 +1,84 @@
+name: Deploy to Azure Container Apps
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=,format=short
+            type=raw,value=latest
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deploy to Azure Container Apps
+        uses: azure/container-apps-deploy-action@v1
+        with:
+          containerAppName: callcentre-agent
+          resourceGroup: callcentre-rg
+          imageToDeploy: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          environmentVariables: |
+            GEMINI_API_KEY=secretref:gemini-api-key
+            LIVEKIT_URL=secretref:livekit-url
+            LIVEKIT_API_KEY=secretref:livekit-api-key
+            LIVEKIT_API_SECRET=secretref:livekit-api-secret
+      
+      - name: Update Container App Secrets
+        run: |
+          az containerapp secret set \
+            --name callcentre-agent \
+            --resource-group callcentre-rg \
+            --secrets \
+              gemini-api-key="${{ secrets.GEMINI_API_KEY }}" \
+              livekit-url="${{ secrets.LIVEKIT_URL }}" \
+              livekit-api-key="${{ secrets.LIVEKIT_API_KEY }}" \
+              livekit-api-secret="${{ secrets.LIVEKIT_API_SECRET }}"
+
+      - name: Deployment Summary
+        run: |
+          echo "### Deployment Complete! 🚀" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Image:** \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "**Resource Group:** callcentre-rg" >> $GITHUB_STEP_SUMMARY
+          echo "**Container App:** callcentre-agent" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Test your agent via LiveKit Cloud Console!" >> $GITHUB_STEP_SUMMARY
