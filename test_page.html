@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AcmeCorp Call Center Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        .container {
+            background: #2a2a2a;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #00d4ff;
+            margin-top: 0;
+        }
+        button {
+            background: #00d4ff;
+            color: #1a1a1a;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+            font-weight: bold;
+        }
+        button:hover {
+            background: #00b8e6;
+        }
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        #status {
+            margin: 20px 0;
+            padding: 15px;
+            background: #333;
+            border-radius: 5px;
+            border-left: 4px solid #00d4ff;
+        }
+        .test-box {
+            margin: 20px 0;
+            padding: 15px;
+            background: #333;
+            border-radius: 5px;
+        }
+        .test-box h3 {
+            margin-top: 0;
+            color: #00d4ff;
+        }
+        code {
+            background: #444;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #ff6b6b;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 AcmeCorp AI Call Center Test</h1>
+        
+        <div id="status">
+            <strong>Status:</strong> <span id="statusText">Not connected</span>
+        </div>
+        
+        <button id="connectBtn" onclick="connect()">📞 Connect to Agent</button>
+        <button id="disconnectBtn" onclick="disconnect()" disabled>❌ Disconnect</button>
+        
+        <div class="test-box">
+            <h3>📋 Test Scenarios</h3>
+            <p><strong>Say these after connecting:</strong></p>
+            <ol>
+                <li>"What's the status of order ORD10001?"</li>
+                <li>"Look up customer CUST002"</li>
+                <li>"I want to speak to a human"</li>
+            </ol>
+        </div>
+        
+        <div class="test-box">
+            <h3>⚙️ Setup Instructions</h3>
+            <p><strong>BEFORE clicking Connect:</strong></p>
+            <ol>
+                <li>Make sure your agent is running: <code>python agent.py dev</code></li>
+                <li>Allow microphone access when prompted</li>
+                <li>Turn up your speakers/headphones</li>
+            </ol>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/livekit-client/dist/livekit-client.umd.min.js"></script>
+    <script>
+        let room;
+        let audioTrack;
+        
+        const statusText = document.getElementById('statusText');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        
+        async function connect() {
+            try {
+                statusText.textContent = 'Requesting microphone...';
+                
+                // Request microphone permission
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                
+                statusText.textContent = 'Connecting to LiveKit...';
+                
+                // Create room
+                room = new LivekitClient.Room();
+                
+                // Room events
+                room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
+                    if (track.kind === 'audio') {
+                        statusText.textContent = '✅ Connected! Agent is speaking...';
+                        const audioElement = track.attach();
+                        document.body.appendChild(audioElement);
+                    }
+                });
+                
+                room.on(LivekitClient.RoomEvent.ParticipantConnected, (participant) => {
+                    console.log('Participant connected:', participant.identity);
+                    if (participant.identity.includes('agent')) {
+                        statusText.textContent = '🤖 AI Agent joined! Start speaking...';
+                    }
+                });
+                
+                // Generate token (you'll need to replace this with actual token generation)
+                const url = 'wss://callcentre-xlv6nsee.livekit.cloud';
+                
+                // For testing, we need a token. Since we can't generate one client-side securely,
+                // show instructions
+                alert('⚠️ This approach requires token generation.\\n\\nPlease use the LiveKit Playground instead:\\n\\nhttps://agents-playground.livekit.io/\\n\\n1. Click \"LiveKit Cloud\" → \"Continue\"\\n2. Login and select your project\\n3. Click \"Connect\"');
+                
+                statusText.textContent = 'Please use LiveKit Playground (see alert)';
+                
+            } catch (error) {
+                statusText.textContent = '❌ Error: ' + error.message;
+                console.error('Connection error:', error);
+            }
+        }
+        
+        async function disconnect() {
+            if (room) {
+                await room.disconnect();
+                room = null;
+                statusText.textContent = 'Disconnected';
+                connectBtn.disabled = false;
+                disconnectBtn.disabled = true;
+            }
+        }
+    </script>
+</body>
+</html>
